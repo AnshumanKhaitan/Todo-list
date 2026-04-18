@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Todo Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --danger: #ff4757;
+            --text-main: #2d3436;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0;
+            padding: 40px 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.98);
+            padding: 30px;
+            width: 100%;
+            max-width: 450px;
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            background: #f1f5f9;
+            padding: 5px;
+            border-radius: 12px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            color: #64748b;
+            transition: all 0.2s;
+        }
+
+        .tab.active {
+            background: white;
+            color: var(--primary);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .input-section {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            flex: 1;
+            padding: 14px;
+            border-radius: 12px;
+            border: 2px solid #f1f5f9;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        input:focus { border-color: var(--primary); }
+
+        button.add-btn {
+            padding: 0 20px;
+            border: none;
+            background: var(--primary);
+            color: white;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        ul { list-style: none; padding: 0; }
+
+        li {
+            background: white;
+            padding: 14px 18px;
+            margin-bottom: 12px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            border: 1px solid #f1f5f9;
+            transition: all 0.2s;
+        }
+
+        .checkbox {
+            width: 22px;
+            height: 22px;
+            border: 2px solid #cbd5e1;
+            border-radius: 6px;
+            margin-right: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .done .checkbox {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .done .checkbox::after {
+            content: '✓';
+            color: white;
+            font-size: 14px;
+        }
+
+        .task-text { flex: 1; font-size: 15px; color: #334155; }
+        .done .task-text { text-decoration: line-through; color: #94a3b8; }
+
+        .delete-btn {
+            background: #fff1f2;
+            color: var(--danger);
+            border: none;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="tabs">
+        <div class="tab active" id="currentTab" onclick="switchTab('current')">Active Tasks</div>
+        <div class="tab" id="historyTab" onclick="switchTab('history')">History</div>
+    </div>
+
+    <div id="todoView">
+        <div class="input-section">
+            <input type="text" id="taskInput" placeholder="What's on your mind?">
+            <button class="add-btn" onclick="addTask()">Add</button>
+        </div>
+        <ul id="taskList"></ul>
+    </div>
+
+    <div id="historyView" class="hidden">
+        <ul id="historyList"></ul>
+    </div>
+</div>
+
+<script>
+    const API_URL = "http://localhost:8080/tasks";
+    let currentMode = 'current';
+
+    window.onload = loadTasks;
+
+    function switchTab(mode) {
+        currentMode = mode;
+        document.getElementById('currentTab').classList.toggle('active', mode === 'current');
+        document.getElementById('historyTab').classList.toggle('active', mode === 'history');
+        document.getElementById('todoView').classList.toggle('hidden', mode === 'history');
+        document.getElementById('historyView').classList.toggle('hidden', mode === 'current');
+        loadTasks();
+    }
+
+    function loadTasks() {
+        // GET /tasks for active, GET /tasks/history for completed
+        const url = currentMode === 'current' ? API_URL : API_URL + "/history";
+
+        fetch(url)
+            .then(res => res.json())
+            .then(data => {
+                const listId = currentMode === 'current' ? "taskList" : "historyList";
+                const list = document.getElementById(listId);
+                list.innerHTML = "";
+
+                data.forEach(task => {
+                    const li = document.createElement("li");
+                    if (task.completed) li.classList.add("done");
+
+                    li.innerHTML = `
+                        <div class="checkbox" onclick="toggleTask(${JSON.stringify(task).replace(/"/g, '&quot;')})"></div>
+                        <span class="task-text">${task.taskName}</span>
+                        ${currentMode === 'current' ? `<button class="delete-btn" onclick="deleteTask(${task.tid})">Done</button>` : ''}
+                    `;
+                    list.appendChild(li);
+                });
+            });
+    }
+
+    function addTask() {
+        const input = document.getElementById("taskInput");
+        if (!input.value.trim()) return;
+
+        fetch(API_URL, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ taskName: input.value, completed: false })
+        }).then(() => {
+            input.value = "";
+            loadTasks();
+        });
+    }
+
+    function toggleTask(task) {
+        fetch(API_URL + "/" + task.tid, {
+            method: "PUT",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                tid: task.tid,
+                taskName: task.taskName,
+                completed: !task.completed
+            })
+        }).then(loadTasks);
+    }
+
+    function deleteTask(id) {
+        // This now calls the @DeleteMapping in Java which soft-deletes (sets completed=true)
+        fetch(API_URL + "/" + id, { method: "DELETE" }).then(loadTasks);
+    }
+</script>
+</body>
+</html>
